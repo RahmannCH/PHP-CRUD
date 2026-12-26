@@ -10,19 +10,24 @@ if (isset($_SESSION["is_login"])) {
 }
 
 if (isset($_POST["regis"])) {
-    $username = $_POST["username"];
-    $email = $_POST["email"];
-    $password = $_POST["password"];
+    $username = trim($_POST["username"]);
+    $email = trim($_POST["email"]);
+    $passwordHash = password_hash($_POST["password"], PASSWORD_DEFAULT);
     $tanggal = $_POST["tanggal"];
     $jenkel = $_POST["jeniskelamin"];
 
-    $sql = "INSERT INTO datalogin (username, email, password, tanggal, jeniskelamin) VALUES ('$username', '$email', '$password', '$tanggal', '$jenkel')";
+    $stmt = mysqli_prepare(
+        $ch,
+        "INSERT INTO datalogin (username, email, password, tanggal, jeniskelamin) VALUES (?, ?, ?, ?, ?)"
+    );
+    mysqli_stmt_bind_param($stmt, "sssss", $username, $email, $passwordHash, $tanggal, $jenkel);
 
-    if ($ch->query($sql)) {
-        echo "<script>alert('Akun Berhasil Dibuat!'); document.location.href='login.php';</script>";   
+    if (mysqli_stmt_execute($stmt)) {
+        echo "<script>alert('Registrasi berhasil, silakan login'); document.location.href='login.php';</script>";
     } else {
-        echo "<script>alert('Akun Gagal Dibuat!'); document.location.href='login.php';</script>"; 
+        echo "<script>alert('Registrasi gagal, email mungkin sudah terdaftar'); document.location.href='regis.php';</script>";
     }
+    mysqli_stmt_close($stmt);
 }
 ?>
 

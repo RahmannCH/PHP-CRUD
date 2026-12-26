@@ -6,26 +6,45 @@
 
     if (isset($_SESSION["is_login"])) {
         header("location: index.php");
+        exit;
     }
 
-    if(isset($_POST['login'])) {
-        $email = isset($_POST['email']) ? $_POST['email'] : '';
-        $password = isset($_POST['password']) ? $_POST['password'] : '';
-        
-        $sql = "SELECT * FROM datalogin WHERE email = '$email' AND password = '$password'";
-        $result = $ch->query($sql);
-        if($result->num_rows > 0) {
-            $data = $result->fetch_assoc();
-            $_SESSION["email"] = $data["email"];
-            $_SESSION["is_login"] = true;
-            
-            header("location: index.php");
-            
-        }else{
-            $login_massage = "<script>
-            alert('Email/Password Salah'); document.location.href='login.php';</script>";
+if (isset($_POST['login'])) {
+    $email = isset($_POST['email']) ? trim($_POST['email']) : '';
+    $password = isset($_POST['password']) ? $_POST['password'] : '';
+
+    $stmt = mysqli_prepare($ch, "SELECT email, password FROM datalogin WHERE email = ?");
+    mysqli_stmt_bind_param($stmt, "s", $email);
+    mysqli_stmt_execute($stmt);
+    $result = mysqli_stmt_get_result($stmt);
+    $data = $result ? mysqli_fetch_assoc($result) : null;
+
+    $passwordOk = false;
+    if ($data) {
+        if (password_verify($password, $data["password"])) {
+            $passwordOk = true;
+        } elseif (hash_equals($data["password"], $password)) {
+            // Migrasi akun lama yang passwordnya masih plaintext di database
+            // lokal: terima sekali ini, lalu langsung ganti dengan hash.
+            $passwordOk = true;
+            $newHash = password_hash($password, PASSWORD_DEFAULT);
+            $update = mysqli_prepare($ch, "UPDATE datalogin SET password = ? WHERE email = ?");
+            mysqli_stmt_bind_param($update, "ss", $newHash, $data["email"]);
+            mysqli_stmt_execute($update);
+            mysqli_stmt_close($update);
         }
     }
+    mysqli_stmt_close($stmt);
+
+    if ($passwordOk) {
+        $_SESSION["email"] = $data["email"];
+        $_SESSION["is_login"] = true;
+        header("Location: index.php");
+        exit;
+    } else {
+        $login_massage = "<script>alert('Email atau password salah'); document.location.href='login.php';</script>";
+    }
+}
 
     ?>
 
